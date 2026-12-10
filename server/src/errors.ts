@@ -34,6 +34,10 @@ export const errorHandler: ErrorRequestHandler = (error, _request, response, _ne
   }
 
   const databaseError = error as { code?: string };
+  if (["ER_NO_SUCH_TABLE", "ER_TABLEACCESS_DENIED_ERROR"].includes(databaseError.code || "")) {
+    response.status(503).json({ code: "MIGRATION_REQUIRED", message: "Database table or permissions are not ready" });
+    return;
+  }
   if (databaseError.code === "ER_DUP_ENTRY") {
     response.status(409).json({ code: "DUPLICATE", message: "Resource already exists" });
     return;

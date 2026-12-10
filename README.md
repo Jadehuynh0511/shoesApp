@@ -41,4 +41,4 @@ On Windows PowerShell, use `npm.cmd` if `npm` is blocked by the PowerShell scrip
 - `server/uploads/`: runtime avatar and admin-uploaded product photos. This folder is ignored by Git and needs separate backup when migrating an existing installation.
 - `legacy/`: archived PHP source and the old individual SQL files. Nothing at runtime reads this directory.
 
-The Google/Facebook buttons are visual placeholders until OAuth is configured. Online payment is not connected. See [server/README.md](server/README.md) for API and storage details.
+Native Google and Facebook login require provider credentials and a development build; see [social login setup](docs/social-login.md). Online payment is not connected. See [server/README.md](server/README.md) for API and storage details.

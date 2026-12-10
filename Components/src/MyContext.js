@@ -15,6 +15,7 @@ function AuthProvider({ children }) {
   const [FavoriteData, setFavoriteData] = useState([]);
   const [User, setUser] = useState({});
   const [AvatarImage, setAvatarImageState] = useState(null);
+  const [SocialPhoto, setSocialPhoto] = useState(null);
   const avatarVersion = useRef(0);
   const setAvatarImage = useCallback((image) => {
     avatarVersion.current += 1;
@@ -23,7 +24,9 @@ function AuthProvider({ children }) {
   const [totalPrice, setTotalPrice] = useState(0);
   const [Orders, setOrders]= useState([]);
   const Signin = (data) => {
-    setAvatarImage(null);
+    const socialPhoto = data.socialPhoto ?? null;
+    setSocialPhoto(socialPhoto);
+    setAvatarImage(socialPhoto);
     setBagData([]);
     setTotalPrice(0);
     const url = `${Localhost}get_favor.php?user_id=${data.user.id}`;
@@ -68,15 +71,16 @@ function AuthProvider({ children }) {
     axios.get(`${Localhost}avatar`, Auth_Config(Token))
       .then((response) => {
         if (active && avatarVersion.current === requestedVersion) {
-          setAvatarImage(response.data.image);
+          setAvatarImage(response.data.image || SocialPhoto);
         }
       })
       .catch((error) => console.log(error));
     return () => { active = false; };
-  }, [Localhost, Token, setAvatarImage]);
+  }, [Localhost, Token, SocialPhoto, setAvatarImage]);
 
   const Logout = () => {
     setAvatarImage(null);
+    setSocialPhoto(null);
     setUser({});
     setToken("");
     setBagData([]);
@@ -112,6 +116,7 @@ function AuthProvider({ children }) {
     User,
     setUser,
     AvatarImage,
+    SocialPhoto,
     setAvatarImage,
     Logout,
     Token,

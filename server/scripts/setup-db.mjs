@@ -26,7 +26,7 @@ if (allowPublicKeyRetrieval &&
 
 const expectedTables = [
   "bill", "bill_detail", "cart", "favor", "images", "product", "product_type",
-  "product_archive", "product_stock", "users"
+  "product_archive", "product_stock", "social_identities", "users"
 ];
 const defaultSizes = Array.from({ length: 11 }, (_, index) => String(index + 35));
 const defaultQuantity = 10;
@@ -56,7 +56,7 @@ try {
   const present = new Set(tables.map((table) => table.name));
   if (present.size > 0) {
     const missing = expectedTables.filter((table) => !present.has(table) &&
-      !["product_archive", "product_stock"].includes(table));
+      !["product_archive", "product_stock", "social_identities"].includes(table));
     if (missing.length) {
       throw new Error(`Database ${database} is already populated but missing tables: ${missing.join(", ")}. Back it up and finish its migration before retrying.`);
     }
@@ -79,6 +79,19 @@ try {
           PRIMARY KEY (product_id, size),
           CONSTRAINT fk_product_stock_product FOREIGN KEY (product_id)
             REFERENCES product (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
+    }
+    if (!present.has("social_identities")) {
+      await connection.query(`
+        CREATE TABLE social_identities (
+          provider ENUM('google', 'facebook') NOT NULL,
+          provider_user_id VARCHAR(255) NOT NULL,
+          user_id INT NOT NULL,
+          PRIMARY KEY (provider, provider_user_id),
+          KEY idx_social_identities_user (user_id),
+          CONSTRAINT fk_social_identities_user FOREIGN KEY (user_id)
+            REFERENCES users (id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
       `);
     }

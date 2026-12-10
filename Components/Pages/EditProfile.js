@@ -29,7 +29,7 @@ const colors = {
 
 export default function EditProfile() {
   const navigation = useNavigation();
-  const { User, setUser, Token, Localhost, AvatarImage, setAvatarImage } = useContext(MyContext);
+  const { User, setUser, Token, Localhost, AvatarImage, SocialPhoto, setAvatarImage } = useContext(MyContext);
   const [fullName, setFullName] = useState(() => String(User.name ?? ""));
   const [phone, setPhone] = useState(() => String(User.phone ?? ""));
   const [address, setAddress] = useState(() => String(User.address ?? ""));
@@ -72,7 +72,7 @@ export default function EditProfile() {
       setFormError("");
       setAvatarBusy(true);
       await axios.delete(`${Localhost}avatar`, Auth_Config(Token));
-      setAvatarImage(null);
+      setAvatarImage(SocialPhoto);
     } catch (error) {
       setFormError("Could not remove your photo. Please try again.");
     } finally {

@@ -23,7 +23,11 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().default("*"),
   IMAGE_DIRECTORY: z.string().default("catalog-images"),
   AVATAR_DIRECTORY: z.string().default("uploads/avatars"),
-  PRODUCT_UPLOAD_DIRECTORY: z.string().default("uploads/products")
+  PRODUCT_UPLOAD_DIRECTORY: z.string().default("uploads/products"),
+  GOOGLE_CLIENT_IDS: z.string().optional(),
+  GOOGLE_OAUTH_WEB_CLIENT_ID: z.string().optional(),
+  FACEBOOK_APP_ID: z.string().optional(),
+  FACEBOOK_APP_SECRET: z.string().optional()
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -62,6 +66,12 @@ export const config = {
   imageDirectory: path.resolve(serverDirectory, env.IMAGE_DIRECTORY),
   avatarDirectory: path.resolve(serverDirectory, env.AVATAR_DIRECTORY),
   productUploadDirectory: path.resolve(serverDirectory, env.PRODUCT_UPLOAD_DIRECTORY),
+  googleClientIds: [...new Set([
+    ...(env.GOOGLE_CLIENT_IDS?.split(",") ?? []),
+    env.GOOGLE_OAUTH_WEB_CLIENT_ID ?? ""
+  ].map((id) => id.trim()).filter(Boolean))],
+  facebookAppId: env.FACEBOOK_APP_ID?.trim() ?? "",
+  facebookAppSecret: env.FACEBOOK_APP_SECRET?.trim() ?? "",
   adminJwtSecret: createHmac("sha256", env.JWT_SECRET)
     .update("shoesapp/admin-session/v1").digest("hex")
 } as const;

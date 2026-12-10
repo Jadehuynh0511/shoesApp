@@ -412,6 +412,16 @@ CREATE TABLE IF NOT EXISTS product_stock (
     REFERENCES product (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS social_identities (
+  provider ENUM('google', 'facebook') NOT NULL,
+  provider_user_id VARCHAR(255) NOT NULL,
+  user_id INT NOT NULL,
+  PRIMARY KEY (provider, provider_user_id),
+  KEY idx_social_identities_user (user_id),
+  CONSTRAINT fk_social_identities_user FOREIGN KEY (user_id)
+    REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;

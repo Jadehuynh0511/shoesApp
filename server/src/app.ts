@@ -8,6 +8,7 @@ import { errorHandler, notFound } from "./errors.js";
 import compatRoutes from "./routes/compat.js";
 import avatarRoutes from "./routes/avatar.js";
 import adminRoutes from "./routes/admin.js";
+import socialRoutes from "./routes/social.js";
 
 export const app = express();
 
@@ -53,7 +54,9 @@ app.use([
   "/refresh_token.php",
   "/API/login.php",
   "/API/register.php",
-  "/API/refresh_token.php"
+  "/API/refresh_token.php",
+  "/social-login.php",
+  "/API/social-login.php"
 ], rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
@@ -95,6 +98,8 @@ app.use("/admin", adminRoutes);
 
 app.use(avatarRoutes);
 app.use("/API", avatarRoutes);
+app.use(socialRoutes);
+app.use("/API", socialRoutes);
 app.use(compatRoutes);
 app.use("/API", compatRoutes);
 app.use(notFound);

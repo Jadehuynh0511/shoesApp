@@ -8,18 +8,18 @@ const providers = [
   { name: "Facebook", icon: "facebook-f" },
 ];
 
-export default function SocialAuthOptions() {
+export default function SocialAuthOptions({ mode = "login" }) {
   return (
     <View style={styles.container}>
       <View style={styles.separator}>
         <View style={styles.line} />
-        <Text style={styles.separatorText}>Or continue with</Text>
+        <Text style={styles.separatorText}>{mode === "link" ? "Link another sign-in method" : "Or continue with"}</Text>
         <View style={styles.line} />
       </View>
       <View style={styles.buttons}>
         {providers.map(({ name, icon }) => (
           <TouchableOpacity
-            accessibilityLabel={`Sign in with ${name}, coming soon`}
+            accessibilityLabel={`${mode === "link" ? "Link" : "Sign in with"} ${name}, available on mobile`}
             accessibilityState={{ disabled: true }}
             disabled
             key={name}
@@ -30,7 +30,7 @@ export default function SocialAuthOptions() {
           </TouchableOpacity>
         ))}
       </View>
-      <Text style={styles.hint}>Google & Facebook sign-in coming soon</Text>
+      <Text style={styles.hint}>Google & Facebook are available on Android and iOS development builds.</Text>
     </View>
   );
 }

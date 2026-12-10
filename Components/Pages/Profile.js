@@ -13,6 +13,7 @@ import Menu_bar from "../src/Menu_bar";
 import { MyContext } from "../src/MyContext";
 import { fonts, Text } from "../src/Typography";
 import Avatar from "../src/Avatar";
+import SocialAuthOptions from "../src/SocialAuthOptions";
 
 const colors = {
   background: "#232832",
@@ -96,6 +97,8 @@ export default function Profile() {
           <DetailRow icon="mail-outline" label="Email address" value={User.email} />
           <DetailRow icon="call-outline" label="Phone number" value={User.phone} />
           <DetailRow icon="location-outline" label="Delivery address" value={User.address} />
+
+          <SocialAuthOptions mode="link" />
 
           <TouchableOpacity
             accessibilityLabel="Log out"
