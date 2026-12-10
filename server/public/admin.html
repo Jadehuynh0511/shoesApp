@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ShoesApp Admin</title>
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script src="/admin/assets/admin.js" defer></script>
+</head>
+<body>
+  <section id="bootstrap-panel" class="login-layout" hidden>
+    <div class="brand"><span class="brand-mark">S</span><span>SHOES APP <small>ADMIN</small></span></div>
+    <div class="login-card">
+      <p class="eyebrow">FIRST-TIME SETUP</p>
+      <h1>Create the first administrator</h1>
+      <p class="intro">Set up the store owner account on the computer running ShoesApp.</p>
+      <form id="bootstrap-form">
+        <label for="bootstrap-email">Email</label><input id="bootstrap-email" name="email" type="email" autocomplete="username" required>
+        <label for="bootstrap-password">Password</label><input id="bootstrap-password" name="password" type="password" autocomplete="new-password" minlength="12" required>
+        <label for="bootstrap-confirm">Confirm password</label><input id="bootstrap-confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" required>
+        <p id="bootstrap-error" class="error" role="alert" hidden></p>
+        <button id="bootstrap-button" class="primary" type="submit">Create administrator</button>
+      </form>
+    </div>
+  </section>
+  <section id="login-panel" class="login-layout" hidden>
+    <div class="brand"><span class="brand-mark">S</span><span>SHOES APP <small>ADMIN</small></span></div>
+    <div class="login-card">
+      <p class="eyebrow">STORE MANAGEMENT</p>
+      <h1>Admin sign in</h1>
+      <p class="intro">Manage products, orders, and customers in one place.</p>
+      <form id="login-form">
+        <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button id="login-button" class="primary" type="submit">Sign in</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="admin-shell" class="admin-shell" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">S</span><span>SHOES APP <small>ADMIN</small></span></div>
+      <div class="account"><span id="signed-in-as"></span><button id="logout-button" class="danger-outline" type="button">Log out</button></div>
+    </header>
+    <div class="workspace">
+      <nav class="sidebar" aria-label="Admin sections">
+        <button data-view="overview" class="selected" type="button">Overview</button>
+        <button data-view="products" type="button">Products</button>
+        <button data-view="orders" type="button">Orders</button>
+        <button data-view="customers" type="button">Customers</button>
+        <button data-view="categories" type="button">Categories</button>
+        <button data-view="admins" type="button">Administrators</button>
+      </nav>
+      <main class="content">
+        <div id="setup-banner" class="setup-banner" hidden></div>
+        <p id="page-error" class="error" role="alert" hidden></p>
+
+        <section id="view-overview" class="view">
+          <div class="page-heading"><div><p class="eyebrow">STORE MANAGEMENT</p><h1>Overview</h1><p class="intro">Your store at a glance.</p></div></div>
+          <div class="stats">
+            <article><span>Products</span><strong id="products-count">—</strong></article>
+            <article><span>Orders</span><strong id="orders-count">—</strong></article>
+            <article><span>Active orders</span><strong id="active-orders-count">—</strong></article>
+            <article><span>Customers</span><strong id="customers-count">—</strong></article>
+          </div>
+          <section class="work-queue" aria-labelledby="work-queue-title">
+            <p class="eyebrow">WORK QUEUE</p><h2 id="work-queue-title">What needs attention</h2>
+            <div class="work-grid">
+              <button id="review-received" class="work-item" type="button">
+                <span class="work-label">FULFILLMENT</span><strong><span id="received-count">—</span> received orders</strong>
+                <span class="work-link">Review orders <span aria-hidden="true">→</span></span>
+              </button>
+              <button id="review-drafts" class="work-item" type="button">
+                <span class="work-label">CATALOG</span><strong><span id="draft-count">—</span> product drafts</strong>
+                <span class="work-link">Finish products <span aria-hidden="true">→</span></span>
+              </button>
+            </div>
+          </section>
+        </section>
+
+        <section id="view-products" class="view" hidden>
+          <div class="page-heading"><div><p class="eyebrow">CATALOG</p><h1>Products</h1><p class="intro">Create drafts, manage photos and stock, then publish.</p></div><button id="new-product" class="primary" type="button">+ New product</button></div>
+          <div class="toolbar"><input id="product-search" type="search" placeholder="Search products" aria-label="Search products"><select id="product-category-filter" aria-label="Filter category"><option value="">All categories</option></select><select id="product-visibility" aria-label="Filter visibility"><option value="all">All products</option><option value="published">Published</option><option value="draft">Drafts</option></select></div>
+          <div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead><tbody id="products-body"></tbody></table></div>
+          <div id="products-pagination" class="pagination"></div>
+        </section>
+
+        <section id="view-orders" class="view" hidden>
+          <div class="page-heading"><div><p class="eyebrow">FULFILLMENT</p><h1>Orders</h1><p class="intro">Review orders and update delivery progress.</p></div></div>
+          <div class="toolbar"><input id="order-search" type="search" placeholder="Order ID, name, or email" aria-label="Search orders"><select id="order-status" aria-label="Filter order status"><option value="">All statuses</option><option value="0">Received</option><option value="1">On the way</option><option value="2">Delivered</option><option value="3">Cancelled</option></select></div>
+          <div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody id="orders-body"></tbody></table></div>
+          <div id="orders-pagination" class="pagination"></div>
+        </section>
+
+        <section id="view-customers" class="view" hidden>
+          <div class="page-heading"><div><p class="eyebrow">ACCOUNTS</p><h1>Customers</h1><p class="intro">View customer contact details and order history.</p></div></div>
+          <div class="toolbar"><input id="customer-search" type="search" placeholder="Name, email, or phone" aria-label="Search customers"></div>
+          <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Orders</th><th>Spent</th><th></th></tr></thead><tbody id="customers-body"></tbody></table></div>
+          <div id="customers-pagination" class="pagination"></div>
+        </section>
+
+        <section id="view-categories" class="view" hidden>
+          <div class="page-heading"><div><p class="eyebrow">CATALOG</p><h1>Categories</h1><p class="intro">Organize the collections shown in the app.</p></div></div>
+          <form id="category-form" class="inline-form"><input id="category-name" type="text" maxlength="100" placeholder="New category name" required><button class="primary" type="submit">Add category</button></form>
+          <div class="table-wrap"><table><thead><tr><th>Category</th><th>Products</th><th></th></tr></thead><tbody id="categories-body"></tbody></table></div>
+        </section>
+
+        <section id="view-admins" class="view" hidden>
+          <div class="page-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h1>Administrators</h1><p class="intro">Create accounts, change passwords, and control access.</p></div></div>
+          <form id="create-admin-form" class="admin-create-form">
+            <label>Email<input name="email" type="email" autocomplete="off" required></label>
+            <label>Initial password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+            <button id="create-admin-button" class="primary" type="submit">Add administrator</button>
+          </form>
+          <p class="hint">Share the password privately. The administrator can change it after signing in.</p>
+          <p id="admins-notice" class="success" role="status" hidden></p>
+          <p id="admins-error" class="error" role="alert" hidden></p>
+          <div class="table-wrap"><table><thead><tr><th>Email</th><th>Status</th><th>Actions</th></tr></thead><tbody id="admins-body"></tbody></table></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="product-modal" class="modal" hidden><div class="modal-backdrop" data-close="product-modal"></div><section class="modal-panel wide" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+    <div class="modal-head"><div><p class="eyebrow">CATALOG</p><h2 id="product-modal-title">Product</h2></div><button class="icon-button" data-close="product-modal" type="button" aria-label="Close product editor">×</button></div>
+    <p id="product-error" class="error" role="alert" hidden></p>
+    <p id="product-notice" class="success" role="status" hidden></p>
+    <form id="product-form" class="form-grid">
+      <label class="full">Name<input name="name" type="text" maxlength="100" required></label>
+      <label>Category<select name="categoryId" required></select></label>
+      <label>Price (VND)<input name="price" type="number" min="0" step="1000" required></label>
+      <label>Color<input name="color" type="text" maxlength="255"></label>
+      <label>Style / material<input name="material" type="text" maxlength="255"></label>
+      <label class="full">Description<textarea name="description" rows="5" required></textarea></label>
+      <label class="check"><input name="isNew" type="checkbox"> New arrival</label>
+      <label class="check"><input name="inCollection" type="checkbox"> Featured collection</label>
+      <button id="save-product" class="primary full" type="submit">Save product</button>
+    </form>
+    <div id="product-extras" hidden>
+      <div class="subsection"><div class="subsection-head"><h3>Photos</h3><label class="file-button">Upload photo<input id="product-image-upload" type="file" accept="image/jpeg,image/png,image/webp" hidden></label></div><div id="product-images" class="image-grid"></div></div>
+      <div class="subsection"><div class="subsection-head"><h3>Stock by size</h3><button id="save-stock" class="secondary" type="button">Save stock</button></div><p id="stock-help" class="hint"></p><div id="stock-fields" class="stock-grid"></div></div>
+      <div class="subsection actions"><button id="publish-product" class="secondary" type="button"></button><button id="delete-product" class="danger-outline" type="button">Delete unused product</button></div>
+    </div>
+  </section></div>
+
+  <div id="detail-modal" class="modal" hidden><div class="modal-backdrop" data-close="detail-modal"></div><section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+    <div class="modal-head"><h2 id="detail-modal-title"></h2><button class="icon-button" data-close="detail-modal" type="button" aria-label="Close details">×</button></div>
+    <p id="detail-error" class="error" role="alert" hidden></p><div id="detail-content"></div><div id="detail-actions" class="actions"></div>
+  </section></div>
+
+  <div id="admin-password-modal" class="modal" hidden><div class="modal-backdrop" data-close="admin-password-modal"></div><section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="admin-password-title">
+    <div class="modal-head"><div><p class="eyebrow">ACCESS CONTROL</p><h2 id="admin-password-title">Change password</h2></div><button class="icon-button" data-close="admin-password-modal" type="button" aria-label="Close password form">×</button></div>
+    <p id="admin-password-error" class="error" role="alert" hidden></p>
+    <form id="admin-password-form" class="stack-form">
+      <label>Your current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+      <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label>Confirm new password<input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label>
+      <button id="admin-password-button" class="primary" type="submit">Save password</button>
+    </form>
+  </section></div>
+</body>
+</html>
