@@ -38,7 +38,9 @@ export default function Bag() {
         { user_id: User.id, product_id: item.product_id, size: item.size, ...(quantity ? { quantity } : {}) }, Auth_Config(Token));
       const result = await Get_Cart(auth);
       if (!result) setError("The bag changed, but it could not be refreshed. Pull down to retry.");
-    } catch { setError("Could not update your bag. Please try again."); }
+    } catch (requestError) { setError(requestError.response?.data?.code === "OUT_OF_STOCK" ?
+      "This size no longer has enough stock. Remove it or choose a smaller quantity." :
+      "Could not update your bag. Please try again."); }
     finally { busyRef.current = false; setBusy(""); }
   };
 

@@ -2,9 +2,9 @@
 -- MySQL / MariaDB. Import into an empty database selected by DB_NAME in .env
 -- or select the target database (e.g. db_app) in phpMyAdmin before importing.
 -- Uses the newer schema; restores all legacy sample users, bills and cart rows.
--- WARNING: legacy user passwords are MD5 hashes, not suitable for production.
+-- Sample customer passwords use bcrypt. The sample password is "1"; change it before real use.
 -- Legacy users are assigned the newer schema's defaults (customer, 1, 1).
--- Product stock and archive remain empty, as in the newer source.
+-- db:setup initializes sizes 35-45 with 10 pairs per size for untracked products.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 SET time_zone = "+00:00";
@@ -206,11 +206,10 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`id`, `email`, `password`, `name`, `phone`, `address`) VALUES
-(1, 'huong@gmail.com', 'c4ca4238a0b923820dcc509a6f75849b', NULL, NULL, NULL),
-(2, '', 'd41d8cd98f00b204e9800998ecf8427e', '', NULL, NULL),
-(4, 'huonggg@gmail.com', 'c4ca4238a0b923820dcc509a6f75849b', 'huong', NULL, NULL),
-(6, 'huonggssssg@gmail.com', 'c4ca4238a0b923820dcc509a6f75849b', 'huong', NULL, NULL),
-(7, 'huossssggag@gmail.com', 'c4ca4238a0b923820dcc509a6f75849b', 'Hương siêu nhân', '234567890', '123343 lê thị riêng');
+(1, 'huong@gmail.com', '$2b$12$hTMxb.WOys23C2nH8UzIkOZLy6zKuew6/yPEgifxOlMFLyGWcrlgu', NULL, NULL, NULL),
+(4, 'huonggg@gmail.com', '$2b$12$hTMxb.WOys23C2nH8UzIkOZLy6zKuew6/yPEgifxOlMFLyGWcrlgu', 'huong', NULL, NULL),
+(6, 'huonggssssg@gmail.com', '$2b$12$hTMxb.WOys23C2nH8UzIkOZLy6zKuew6/yPEgifxOlMFLyGWcrlgu', 'huong', NULL, NULL),
+(7, 'huossssggag@gmail.com', '$2b$12$hTMxb.WOys23C2nH8UzIkOZLy6zKuew6/yPEgifxOlMFLyGWcrlgu', 'Hương siêu nhân', '234567890', '123343 lê thị riêng');
 
 --
 -- Indexes for dumped tables
@@ -395,7 +394,7 @@ ALTER TABLE `cart`
 
 
 -- Admin product drafts and stock by size.
--- Existing products remain visible; stock is untracked until an admin enters quantities.
+-- db:setup fills stock only for products without any stock rows.
 
 CREATE TABLE IF NOT EXISTS product_archive (
   product_id INT NOT NULL PRIMARY KEY,

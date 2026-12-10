@@ -91,16 +91,18 @@ export function ProductPhoto({ product, style }) {
 
 export function CatalogCard({ product, compact = false }) {
   const navigation = useNavigation();
+  const soldOut = Boolean(product?.soldOut) || (product?.stockTotal !== undefined && Number(product.stockTotal) <= 0);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${product?.name || product?.nameProduct || "Product"}, ${formatPrice(product?.price)}`}
+      accessibilityLabel={`${product?.name || product?.nameProduct || "Product"}, ${formatPrice(product?.price)}${soldOut ? ", hết hàng" : ""}`}
       onPress={() => navigation.navigate("Main", { screen: "Item", params: { product } })}
       style={({ pressed }) => [styles.card, compact && styles.cardCompact, pressed && styles.pressed]}
     >
       <View style={styles.cardVisual}>
         <ProductPhoto product={product} style={styles.cardPhoto} />
-        {Number(product?.isNew) === 1 ? <Text style={styles.newTag}>NEW</Text> : null}
+        {soldOut ? <Text style={styles.soldOutTag}>HẾT HÀNG</Text> :
+          Number(product?.isNew) === 1 ? <Text style={styles.newTag}>NEW</Text> : null}
       </View>
       <View style={styles.cardCopy}>
         {product?.nameType ? <Text numberOfLines={1} style={styles.cardCategory}>{product.nameType}</Text> : null}
@@ -138,6 +140,8 @@ const styles = StyleSheet.create({
   cardVisual: { backgroundColor: "#F4F4F2" },
   cardPhoto: { backgroundColor: "#F4F4F2", height: 146 },
   newTag: { backgroundColor: palette.background, borderRadius: 5, color: palette.text, fontFamily: fonts.semiBold,
+    fontSize: 10, left: 9, overflow: "hidden", paddingHorizontal: 7, paddingVertical: 5, position: "absolute", top: 9 },
+  soldOutTag: { backgroundColor: palette.danger, borderRadius: 5, color: palette.text, fontFamily: fonts.semiBold,
     fontSize: 10, left: 9, overflow: "hidden", paddingHorizontal: 7, paddingVertical: 5, position: "absolute", top: 9 },
   cardCopy: { minHeight: 92, padding: 12 },
   cardCategory: { color: palette.muted, fontFamily: fonts.semiBold, fontSize: 10, letterSpacing: 0.5, marginBottom: 5 },

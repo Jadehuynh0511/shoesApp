@@ -28,6 +28,8 @@ const expectedTables = [
   "bill", "bill_detail", "cart", "favor", "images", "product", "product_type",
   "product_archive", "product_stock", "users"
 ];
+const defaultSizes = Array.from({ length: 11 }, (_, index) => String(index + 35));
+const defaultQuantity = 10;
 const sql = readFileSync(path.join(serverDirectory, "database.sql"), "utf8");
 const connection = await mysql.createConnection({
   host,
@@ -53,9 +55,32 @@ try {
   );
   const present = new Set(tables.map((table) => table.name));
   if (present.size > 0) {
-    const missing = expectedTables.filter((table) => !present.has(table));
+    const missing = expectedTables.filter((table) => !present.has(table) &&
+      !["product_archive", "product_stock"].includes(table));
     if (missing.length) {
       throw new Error(`Database ${database} is already populated but missing tables: ${missing.join(", ")}. Back it up and finish its migration before retrying.`);
+    }
+    if (!present.has("product_archive")) {
+      await connection.query(`
+        CREATE TABLE product_archive (
+          product_id INT NOT NULL PRIMARY KEY,
+          archived_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT fk_product_archive_product FOREIGN KEY (product_id)
+            REFERENCES product (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
+    }
+    if (!present.has("product_stock")) {
+      await connection.query(`
+        CREATE TABLE product_stock (
+          product_id INT NOT NULL,
+          size VARCHAR(20) NOT NULL,
+          quantity INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (product_id, size),
+          CONSTRAINT fk_product_stock_product FOREIGN KEY (product_id)
+            REFERENCES product (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      `);
     }
     const [[catalog]] = await connection.query("SELECT COUNT(*) AS count FROM product");
     if (Number(catalog.count) === 0) {
@@ -84,7 +109,7 @@ try {
     }
     console.log(missingAccountColumns.length || nullableCredentials ?
       `Updated account columns in ${database}; existing user rows were preserved.` :
-      `Database ${database} is already set up; no data was changed.`);
+      `Database ${database} is already set up.`);
     if (present.has("admin_users")) {
       console.warn("Legacy admin_users is present but no longer used. Migrate its accounts before removing that table.");
     }
@@ -110,6 +135,27 @@ try {
       throw new Error(`Database import is incomplete. Missing tables: ${missing.join(", ") || "none"}; catalog products: ${catalog.count}.`);
     }
     console.log(`Database ${database} is ready: ${catalog.count} catalog products and all ${expectedTables.length} tables.`);
+  }
+  const [untracked] = await connection.query(`
+    SELECT p.id FROM product p
+    LEFT JOIN product_stock ps ON ps.product_id = p.id
+    WHERE ps.product_id IS NULL
+  `);
+  if (untracked.length) {
+    await connection.beginTransaction();
+    try {
+      for (const product of untracked) {
+        await connection.query(
+          `INSERT INTO product_stock (product_id, size, quantity) VALUES ${defaultSizes.map(() => "(?, ?, ?)").join(", ")}`,
+          defaultSizes.flatMap((size) => [product.id, size, defaultQuantity])
+        );
+      }
+      await connection.commit();
+      console.log(`Initialized ${untracked.length} products with ${defaultQuantity} pairs per size (35-45).`);
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    }
   }
 } finally {
   await connection.end();

@@ -49,6 +49,7 @@ const cartIdentityBody = productIdBody.extend({ size: sizeValue });
 
 type ProductRow = RowDataPacket & {
   images: string | null;
+  stockTotal?: number;
 };
 
 type UserRow = RowDataPacket & {
@@ -66,14 +67,34 @@ type UserRow = RowDataPacket & {
 function imageArray(rows: ProductRow[]): Array<Record<string, unknown> & { images: string[] }> {
   return rows.map((row) => ({
     ...(row as Record<string, unknown>),
-    images: row.images ? row.images.split(",") : []
+    images: row.images ? row.images.split(",") : [],
+    ...(row.stockTotal === undefined ? {} : { soldOut: Number(row.stockTotal) <= 0 })
   }));
 }
 
 async function activeProductPredicate(): Promise<string> {
-  return (await adminSchemaStatus()).archive ?
-    "NOT EXISTS (SELECT 1 FROM product_archive pa WHERE pa.product_id = p.id)" : "1=1";
+  const schema = await adminSchemaStatus();
+
+  if (!schema.archive || !schema.stock) {
+    throw new HttpError(
+      503,
+      "Inventory database is not initialized",
+      "MIGRATION_REQUIRED"
+    );
+  }
+
+  const published = `
+    NOT EXISTS (
+      SELECT 1
+      FROM product_archive pa
+      WHERE pa.product_id = p.id
+    )
+  `;
+
+  return published;
 }
+
+const stockTotalSql = "COALESCE((SELECT SUM(ps.quantity) FROM product_stock ps WHERE ps.product_id = p.id), 0) AS stockTotal";
 
 function authenticatedUserId(request: Request): number {
   if (!request.auth) {
@@ -114,6 +135,7 @@ router.get(["/", "/index.php"], async (_request, response) => {
       p.description,
       p.new AS isNew,
       p.inCollection,
+      ${stockTotalSql},
       GROUP_CONCAT(i.link) AS images
     FROM product p
     LEFT JOIN images i ON p.id = i.id_product
@@ -139,6 +161,7 @@ router.get("/get_inCollection.php", async (_request, response) => {
       p.color,
       p.material,
       p.description,
+      ${stockTotalSql},
       GROUP_CONCAT(i.link) AS images
     FROM product p
     LEFT JOIN images i ON p.id = i.id_product
@@ -159,7 +182,7 @@ router.get("/get_collection.php", async (request, response) => {
   const [products] = await db.execute<ProductRow[]>(`
     SELECT
       p.id, p.name, p.id_type, p.price, p.color, p.material,
-      p.description, p.new, p.inCollection, GROUP_CONCAT(i.link) AS images
+      p.description, p.new, p.inCollection, ${stockTotalSql}, GROUP_CONCAT(i.link) AS images
     FROM product p
     INNER JOIN images i ON i.id_product = p.id
     WHERE p.inCollection = 1 AND ${visible}
@@ -187,7 +210,7 @@ router.get("/product_by_type.php", async (request, response) => {
   const [products] = await db.execute<ProductRow[]>(`
     SELECT
       p.id, p.name, p.id_type, p.price, p.color, p.material,
-      p.description, p.new, p.inCollection, t.name AS nameType,
+      p.description, p.new, p.inCollection, t.name AS nameType, ${stockTotalSql},
       GROUP_CONCAT(i.link) AS images
     FROM product p
     INNER JOIN product_type t ON t.id = p.id_type
@@ -218,6 +241,7 @@ router.get("/product_detail.php", async (request, response) => {
       p.color,
       p.material,
       p.description,
+      ${stockTotalSql},
       GROUP_CONCAT(i.link) AS images
     FROM product p
     LEFT JOIN images i ON p.id = i.id_product
@@ -236,16 +260,22 @@ router.get("/product_stock.php", async (request, response) => {
     `SELECT p.id FROM product p WHERE p.id = ? AND ${visible} LIMIT 1`, [id]
   );
   if (!products.length) throw new HttpError(404, "Product not found", "PRODUCT_NOT_FOUND");
-  if (!(await adminSchemaStatus()).stock) {
-    response.json({ tracked: false, sizes: [] });
-    return;
-  }
   const [sizes] = await db.execute<RowDataPacket[]>(
     "SELECT size, quantity FROM product_stock WHERE product_id = ? ORDER BY size", [id]
   );
   response.setHeader("Cache-Control", "no-store");
-  response.json({ tracked: sizes.length > 0,
-    sizes: sizes.map((row) => ({ size: String(row.size), quantity: Number(row.quantity) })) });
+
+  response.json({
+    tracked: true,
+    totalStock: sizes.reduce(
+      (total, row) => total + Number(row.quantity),
+      0
+    ),
+    sizes: sizes.map((row) => ({
+      size: String(row.size),
+      quantity: Number(row.quantity)
+    }))
+  });
 });
 
 router.get("/search.php", async (request, response) => {
@@ -260,7 +290,7 @@ router.get("/search.php", async (request, response) => {
   const [products] = await db.execute<ProductRow[]>(`
     SELECT
       p.id, p.name, p.id_type, p.price, p.color, p.material,
-      p.description, p.new, p.inCollection, GROUP_CONCAT(i.link) AS images
+      p.description, p.new, p.inCollection, ${stockTotalSql}, GROUP_CONCAT(i.link) AS images
     FROM product p
     LEFT JOIN images i ON p.id = i.id_product
     WHERE (p.name LIKE ? OR p.material LIKE ? OR p.description LIKE ?) AND ${visible}
@@ -274,7 +304,7 @@ router.get("/search.php", async (request, response) => {
 router.post("/register.php", async (request, response) => {
   const parsed = z.object({
     email: z.email().max(255).transform((value) => value.toLowerCase()),
-    password: z.string().min(8).max(128),
+    password: z.string().min(8).max(128).refine((value) => Buffer.byteLength(value, "utf8") <= 72),
     name: z.string().trim().min(1).max(100),
     phone: z.string().trim().min(6).max(20),
     address: z.string().trim().min(1).max(255)
@@ -306,7 +336,7 @@ router.post("/register.php", async (request, response) => {
 router.post("/login.php", async (request, response) => {
   const parsed = z.object({
     email: z.email().max(255).transform((value) => value.toLowerCase()),
-    password: z.string().min(1).max(128)
+    password: z.string().min(1).max(128).refine((value) => Buffer.byteLength(value, "utf8") <= 72)
   }).safeParse(request.body);
   if (!parsed.success) {
     response.type("text/plain").send("SAI_THONG_TIN_DANG_NHAP");
@@ -335,8 +365,10 @@ router.post("/login.php", async (request, response) => {
       return;
     }
     response.setHeader("Cache-Control", "no-store");
-    response.json({ role: "admin", email: user.email,
-      handoff: issueAdminHandoff(user.id, user.session_version) });
+    response.json({
+      role: "admin", email: user.email,
+      handoff: issueAdminHandoff(user.id, user.session_version)
+    });
     return;
   }
   if (user.role !== "customer" || !user.is_active) {
@@ -436,6 +468,19 @@ router.post("/add_cart.php", requireAuth, async (request, response) => {
   if (product.length === 0) {
     throw new HttpError(404, "Product not found", "PRODUCT_NOT_FOUND");
   }
+  const [existingCart] = await db.execute<RowDataPacket[]>(
+    "SELECT COALESCE(SUM(quantity), 0) AS quantity FROM cart WHERE user_id = ? AND product_id = ? AND size = ? AND checked = 0",
+    [userId, body.product_id, body.size]
+  );
+  const combinedQuantity = Number(existingCart[0]?.quantity ?? 0) + body.quantity;
+  if (combinedQuantity > 99) {
+    throw new HttpError(409, "The maximum quantity is 99", "QUANTITY_LIMIT");
+  }
+  await assertAvailableStock(
+    body.product_id,
+    body.size,
+    combinedQuantity
+  );
 
   await db.execute(
     "INSERT INTO cart (user_id, product_id, quantity, size, checked) VALUES (?, ?, ?, ?, 0)",
@@ -447,6 +492,13 @@ router.post("/add_cart.php", requireAuth, async (request, response) => {
 router.post("/change_quantity_cart.php", requireAuth, async (request, response) => {
   const body = cartItemBody.parse(request.body);
   const userId = assertOwnUser(request, body.user_id);
+  const [matchingCart] = await db.execute<RowDataPacket[]>(
+    "SELECT COUNT(*) AS lines FROM cart WHERE user_id = ? AND product_id = ? AND size = ? AND checked = 0",
+    [userId, body.product_id, body.size]
+  );
+  const lines = Number(matchingCart[0]?.lines ?? 0);
+  if (!lines) throw new HttpError(404, "Cart item not found", "CART_ITEM_NOT_FOUND");
+  await assertAvailableStock(body.product_id, body.size, body.quantity * lines);
   await db.execute(
     "UPDATE cart SET quantity = ? WHERE user_id = ? AND product_id = ? AND size = ? AND checked = 0",
     [body.quantity, userId, body.product_id, body.size]
@@ -516,6 +568,45 @@ router.post("/delete_favor.php", requireAuth, async (request, response) => {
   );
   response.type("text/plain").send("THANH_CONG");
 });
+async function assertAvailableStock(
+  productId: number,
+  size: string,
+  quantity: number
+): Promise<void> {
+  const visible = await activeProductPredicate();
+
+  const [rows] = await db.execute<RowDataPacket[]>(
+    `
+      SELECT COALESCE(ps.quantity, 0) AS quantity
+      FROM product p
+      LEFT JOIN product_stock ps
+        ON ps.product_id = p.id
+        AND ps.size = ?
+      WHERE p.id = ?
+        AND ${visible}
+      LIMIT 1
+    `,
+    [size, productId]
+  );
+
+  if (!rows.length) {
+    throw new HttpError(
+      404,
+      "Product is unavailable",
+      "PRODUCT_NOT_FOUND"
+    );
+  }
+
+  const available = Number(rows[0]?.quantity ?? 0);
+
+  if (quantity > available) {
+    throw new HttpError(
+      409,
+      `Only ${available} items available in size ${size}`,
+      "OUT_OF_STOCK"
+    );
+  }
+}
 
 router.post("/cart.php", requireAuth, async (request, response) => {
   const body = z.object({
@@ -530,6 +621,9 @@ router.post("/cart.php", requireAuth, async (request, response) => {
   }).parse(request.body);
   const userId = authenticatedUserId(request);
   const schema = await adminSchemaStatus();
+  if (!schema.archive || !schema.stock) {
+    throw new HttpError(503, "Inventory database is not initialized", "MIGRATION_REQUIRED");
+  }
 
   await inTransaction(async (connection) => {
     const productIds = [...new Set(body.arrayDetail.map((item) => item.id))];
@@ -544,40 +638,34 @@ router.post("/cart.php", requireAuth, async (request, response) => {
       throw new HttpError(404, "One or more products no longer exist", "PRODUCT_NOT_FOUND");
     }
 
-    if (schema.archive) {
-      const [archived] = await connection.execute<RowDataPacket[]>(
-        `SELECT product_id FROM product_archive WHERE product_id IN (${placeholders})`, productIds
-      );
-      if (archived.length) throw new HttpError(409, "An archived product cannot be ordered", "PRODUCT_ARCHIVED");
-    }
+    const [archived] = await connection.execute<RowDataPacket[]>(
+      `SELECT product_id FROM product_archive WHERE product_id IN (${placeholders})`, productIds
+    );
+    if (archived.length) throw new HttpError(409, "An archived product cannot be ordered", "PRODUCT_ARCHIVED");
 
     const inventory: Array<{ id: number; size: string; quantity: number }> = [];
-    if (schema.stock) {
-      const [stockRows] = await connection.execute<(RowDataPacket & {
-        product_id: number; size: string; quantity: number
-      })[]>(`
-        SELECT product_id, size, quantity FROM product_stock
-        WHERE product_id IN (${placeholders}) ORDER BY product_id, size FOR UPDATE
-      `, productIds);
-      const trackedProducts = new Set(stockRows.map((row) => Number(row.product_id)));
-      const available = new Map(stockRows.map((row) => [`${row.product_id}:${row.size}`, Number(row.quantity)]));
-      const needed = new Map<string, { id: number; size: string; quantity: number }>();
-      for (const item of body.arrayDetail) {
-        if (!trackedProducts.has(item.id)) continue;
-        const key = `${item.id}:${item.size}`;
-        const current = needed.get(key);
-        needed.set(key, { id: item.id, size: item.size, quantity: (current?.quantity || 0) + item.quantity });
+    const [stockRows] = await connection.execute<(RowDataPacket & {
+      product_id: number; size: string; quantity: number
+    })[]>(`
+      SELECT product_id, size, quantity FROM product_stock
+      WHERE product_id IN (${placeholders}) ORDER BY product_id, size FOR UPDATE
+    `, productIds);
+    const available = new Map(stockRows.map((row) => [`${row.product_id}:${row.size}`, Number(row.quantity)]));
+    const needed = new Map<string, { id: number; size: string; quantity: number }>();
+    for (const item of body.arrayDetail) {
+      const key = `${item.id}:${item.size}`;
+      const current = needed.get(key);
+      needed.set(key, { id: item.id, size: item.size, quantity: (current?.quantity || 0) + item.quantity });
+    }
+    for (const [key, item] of needed) {
+      if ((available.get(key) || 0) < item.quantity) {
+        throw new HttpError(409, `Size ${item.size} is out of stock`, "OUT_OF_STOCK");
       }
-      for (const [key, item] of needed) {
-        if ((available.get(key) || 0) < item.quantity) {
-          throw new HttpError(409, `Size ${item.size} is out of stock`, "OUT_OF_STOCK");
-        }
-        await connection.execute(
-          "UPDATE product_stock SET quantity = quantity - ? WHERE product_id = ? AND size = ?",
-          [item.quantity, item.id, item.size]
-        );
-        inventory.push(item);
-      }
+      await connection.execute(
+        "UPDATE product_stock SET quantity = quantity - ? WHERE product_id = ? AND size = ?",
+        [item.quantity, item.id, item.size]
+      );
+      inventory.push(item);
     }
 
     const total = body.arrayDetail.reduce(

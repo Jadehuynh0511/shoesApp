@@ -33,7 +33,9 @@ export default function Home() {
           <View style={styles.heroVisual}>
             {spotlightImage ? <Image source={{ uri: spotlightImage }} resizeMode="contain" style={styles.heroPhoto} /> :
               <Ionicons name="image-outline" size={38} color={palette.muted} />}
-            <Text style={styles.heroImageTag}>THE WEEK'S PICK</Text>
+            <Text style={[styles.heroImageTag, spotlight.soldOut && styles.heroSoldOutTag]}>
+              {spotlight.soldOut ? "HẾT HÀNG" : "THE WEEK'S PICK"}
+            </Text>
           </View>
           <View style={styles.heroCopy}>
             <Text style={styles.heroKicker}>{spotlight.nameType || "FEATURED SHOE"}</Text>
@@ -86,6 +88,7 @@ const styles = StyleSheet.create({
   heroPhoto: { height: "100%", width: "100%" },
   heroImageTag: { backgroundColor: palette.background, borderRadius: 6, color: palette.text, fontFamily: fonts.semiBold,
     fontSize: 10, left: 15, letterSpacing: 1, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 7, position: "absolute", top: 15 },
+  heroSoldOutTag: { backgroundColor: palette.danger },
   heroCopy: { padding: 19 },
   heroKicker: { color: palette.mint, fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 1.2 },
   heroTitle: { color: palette.text, fontFamily: fonts.bold, fontSize: 24, lineHeight: 29, marginTop: 7 },

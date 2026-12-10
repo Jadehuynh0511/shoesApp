@@ -339,8 +339,8 @@ function renderProductExtras(product) {
   }
   $("save-stock").disabled = !state.setup.stock;
   $("stock-help").textContent = state.setup.stock ?
-    product.stockTracked ? "Quantities are enforced at checkout. Saving replaces the current stock values." :
-      "This product has no stock limits yet. Saving these sizes turns on stock tracking." :
+    product.stockTracked ? "Quantities are checked when adding to the bag and at checkout. Saving replaces the current stock values." :
+      "Set quantities for each size before publishing." :
     "Run the database setup before managing stock.";
   $("publish-product").disabled = !state.setup.archive;
   $("publish-product").textContent = Number(product.archived) ? "Publish product" : "Move to draft";

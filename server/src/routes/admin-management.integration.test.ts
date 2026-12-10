@@ -116,7 +116,7 @@ describe("admin management", () => {
     mocks.query.mockResolvedValue([[]]);
     const catalog = await fetch(`${baseUrl}/`);
     expect(catalog.status).toBe(200);
-    expect(String(mocks.query.mock.calls[0]?.[0])).toContain("NOT EXISTS (SELECT 1 FROM product_archive");
+    expect(String(mocks.query.mock.calls[0]?.[0])).toMatch(/NOT EXISTS\s*\(\s*SELECT 1\s+FROM product_archive/);
   });
 
   it("keeps admin accounts out of the customer list", async () => {

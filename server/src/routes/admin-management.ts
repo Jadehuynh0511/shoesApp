@@ -15,6 +15,8 @@ const router = Router();
 const uploadDirectory = config.productUploadDirectory;
 const positiveId = z.coerce.number().int().positive();
 const pageNumber = z.coerce.number().int().positive().default(1);
+const defaultSizes = Array.from({ length: 11 }, (_, index) => String(index + 35));
+const defaultQuantity = 10;
 const productBody = z.object({
   name: z.string().trim().min(2).max(100),
   categoryId: positiveId,
@@ -157,7 +159,7 @@ router.get("/products/:id", async (request, response) => {
 
 router.post("/products", async (request, response) => {
   const schema = await adminSchemaStatus();
-  if (!schema.archive) throw new HttpError(503, "Run the admin database migration first", "MIGRATION_REQUIRED");
+  if (!schema.archive || !schema.stock) throw new HttpError(503, "Run the admin database migration first", "MIGRATION_REQUIRED");
   const body = productBody.parse(request.body);
   const id = await inTransaction(async (connection) => {
     const [result] = await connection.execute<ResultSetHeader>(`
@@ -166,6 +168,10 @@ router.post("/products", async (request, response) => {
     `, [body.name, body.categoryId, body.price, body.color, body.material,
       body.description, Number(body.isNew), Number(body.inCollection)]);
     await connection.execute("INSERT INTO product_archive (product_id) VALUES (?)", [result.insertId]);
+    for (const size of defaultSizes) {
+      await connection.execute("INSERT INTO product_stock (product_id, size, quantity) VALUES (?, ?, ?)",
+        [result.insertId, size, defaultQuantity]);
+    }
     return result.insertId;
   });
   response.status(201).json({ id, archived: true });

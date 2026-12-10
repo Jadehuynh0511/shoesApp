@@ -38,10 +38,13 @@ describe("checkout and order delivery", () => {
     mocks.execute.mockReset();
     mocks.query.mockReset();
     mocks.query.mockImplementation(async (sql: string) => sql.includes("SELECT email, role, is_active FROM users") ?
-      [[{ email: "buyer@example.com", role: "customer", is_active: 1 }]] : [[]]);
+      [[{ email: "buyer@example.com", role: "customer", is_active: 1 }]] :
+      [[{ name: "product_archive" }, { name: "product_stock" }]]);
     mocks.transactionExecute.mockReset();
     mocks.transactionExecute.mockImplementation(async (sql: string) => {
       if (sql.includes("SELECT id, price FROM product")) return [[{ id: 7, price: 200000 }]];
+      if (sql.includes("FROM product_archive")) return [[]];
+      if (sql.includes("FROM product_stock")) return [[{ product_id: 7, size: "40", quantity: 10 }]];
       if (sql.includes("INSERT INTO bill (")) return [{ insertId: 55 }];
       return [{ affectedRows: 1 }];
     });
@@ -61,7 +64,8 @@ describe("checkout and order delivery", () => {
     });
     expect(response.status).toBe(200);
     const insert = mocks.transactionExecute.mock.calls.find(([sql]) => String(sql).includes("INSERT INTO bill ("));
-    expect(insert?.[1]).toEqual([101, 400000, JSON.stringify({ delivery, inventory: [] })]);
+    expect(insert?.[1]).toEqual([101, 400000, JSON.stringify({ delivery,
+      inventory: [{ id: 7, size: "40", quantity: 2 }] })]);
     expect(mocks.transactionExecute.mock.calls.some(([sql]) => String(sql).includes("DELETE FROM cart"))).toBe(true);
 
     mocks.execute.mockResolvedValueOnce([[{ id: 55, status: 0, total: 400000, note: JSON.stringify({ delivery }) }]]);
@@ -137,8 +141,28 @@ describe("checkout and order delivery", () => {
     });
     const response = await fetch(`${baseUrl}/product_stock.php?id=7`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ tracked: true, sizes: [
+    expect(await response.json()).toEqual({ tracked: true, totalStock: 2, sizes: [
       { size: "39", quantity: 2 }, { size: "40", quantity: 0 }
     ] });
+  });
+
+  it("keeps a sold-out product visible in the catalog", async () => {
+    mocks.execute.mockImplementation(async (sql: string) => sql.includes("FROM product p") ?
+      [[{ id: 7, nameProduct: "Shoe", stockTotal: 0, images: null }]] : [[]]);
+    const response = await fetch(`${baseUrl}/product_detail.php?id=7`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([expect.objectContaining({ id: 7, soldOut: true })]);
+  });
+
+  it("rejects increasing bag quantity beyond available stock", async () => {
+    mocks.execute.mockImplementation(async (sql: string) => sql.includes("SELECT COALESCE(ps.quantity") ?
+      [[{ quantity: 1 }]] : sql.includes("SELECT COUNT(*) AS lines") ? [[{ lines: 1 }]] : [[]]);
+    const response = await fetch(`${baseUrl}/change_quantity_cart.php`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: 101, product_id: 7, size: "40", quantity: 2 })
+    });
+    expect(response.status).toBe(409);
+    expect(mocks.execute.mock.calls.some(([sql]) => String(sql).startsWith("UPDATE cart"))).toBe(false);
   });
 });

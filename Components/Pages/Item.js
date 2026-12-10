@@ -9,8 +9,6 @@ import { MyContext } from "../src/MyContext";
 import { fonts, Text } from "../src/Typography";
 import { ActionButton, AppScreen, CatalogCard, formatPrice, imageUrl, palette, productImages, StateMessage } from "../src/CommerceUI";
 
-const sizes = Array.from({ length: 11 }, (_, index) => String(index + 35));
-
 export default function Item() {
   const navigation = useNavigation();
   const { product } = useRoute().params || {};
@@ -52,15 +50,16 @@ export default function Item() {
   if (!product?.id) return <AppScreen><StateMessage title="Product unavailable" description="This shoe could not be opened." /></AppScreen>;
   const images = productImages(product);
   const stockBySize = new Map(stock.sizes.map((entry) => [String(entry.size), Number(entry.quantity)]));
-  const availableSizes = stock.tracked ? stock.sizes.map((entry) => String(entry.size)) : sizes;
-  const selectedAvailable = stock.tracked ? stockBySize.get(size) || 0 : 99;
-  const maxQuantity = stock.tracked && size ? selectedAvailable : 99;
+  const listedSizes = stock.sizes.map((entry) => String(entry.size));
+  const selectedAvailable = stockBySize.get(size) || 0;
+  const maxQuantity = size ? selectedAvailable : 1;
   const soldOut = stock.tracked && !stock.sizes.some((entry) => Number(entry.quantity) > 0);
   const favorite = FavoriteData.some((entry) => Number(entry.product_id) === Number(product.id));
   const related = HomeData.filter((entry) => Number(entry.idType ?? entry.id_type) === Number(product.idType ?? product.id_type) && entry.id !== product.id).slice(0, 4);
 
   const addToBag = async () => {
     if (bagRequestRef.current) return;
+    if (!stock.tracked) { setMessage("Stock is unavailable. Please try again shortly."); return; }
     if (!size) { setMessage("Choose a size first."); return; }
     const existing = BagData.find((entry) => Number(entry.product_id) === Number(product.id) && String(entry.size) === size);
     const nextQuantity = Number(existing?.quantity || 0) + quantity;
@@ -74,7 +73,8 @@ export default function Item() {
         { user_id: User.id, product_id: product.id, size, quantity: nextQuantity }, Auth_Config(Token));
       await Get_Cart(auth);
       setMessage("Added to your bag.");
-    } catch { setMessage("Could not update your bag. Please try again."); }
+    } catch (error) { setMessage(error.response?.data?.code === "OUT_OF_STOCK" ?
+      "This size no longer has enough stock. Please choose a smaller quantity." : "Could not update your bag. Please try again."); }
     finally { bagRequestRef.current = false; setBusy(false); }
   };
 
@@ -91,6 +91,7 @@ export default function Item() {
   };
 
   const buyNow = () => {
+    if (!stock.tracked) { setMessage("Stock is unavailable. Please try again shortly."); return; }
     if (!size) { setMessage("Choose a size first."); return; }
     if (stock.tracked && quantity > selectedAvailable) {
       setMessage(`Only ${selectedAvailable} available in size ${size}.`); return;
@@ -103,6 +104,7 @@ export default function Item() {
       <View style={styles.titleRow}><View style={styles.titleCopy}>
         <Text style={styles.eyebrow}>{product.nameType || "SHOES"}</Text>
         <Text style={styles.title}>{product.name || product.nameProduct}</Text>
+        {soldOut ? <Text style={styles.soldOutLabel}>HẾT HÀNG</Text> : null}
         <Text style={styles.price}>{formatPrice(product.price)}</Text>
       </View>
         <Pressable accessibilityRole="button" accessibilityLabel={favorite ? "Remove from favorites" : "Add to favorites"}
@@ -120,8 +122,8 @@ export default function Item() {
       </View>
       {images.length > 1 ? <View style={styles.dots}>{images.map((_, index) => <View key={index} style={[styles.dot, index === galleryIndex && styles.dotActive]} />)}</View> : null}
       <View style={styles.section}><Text style={styles.label}>Select size</Text>
-        <View style={styles.sizes}>{availableSizes.map((option) => {
-          const unavailable = stock.tracked && !stockBySize.get(option);
+        <View style={styles.sizes}>{listedSizes.map((option) => {
+          const unavailable = !stock.tracked || !stockBySize.get(option);
           return <Pressable key={option} accessibilityRole="button"
             accessibilityLabel={`Size ${option}${unavailable ? ", sold out" : ""}`}
             accessibilityState={{ selected: size === option, disabled: unavailable }} disabled={unavailable}
@@ -130,9 +132,9 @@ export default function Item() {
             <Text style={[styles.sizeText, size === option && styles.sizeTextSelected,
               unavailable && styles.sizeTextUnavailable]}>{option}</Text></Pressable>;
         })}</View>
-        {stock.tracked ? <Text style={styles.stockHint}>{soldOut ? "Sold out in every size" :
-          size ? `${selectedAvailable} available in size ${size}` : "Unavailable sizes are crossed out"}</Text> :
-          stockError ? <Text style={styles.stockHint}>Availability will be checked at checkout.</Text> : null}
+        <Text style={styles.stockHint}>{stockError ? "Could not check stock. Reopen this product to try again." :
+          !stock.tracked ? "Checking sizes..." : soldOut ? "Sold out in every size" :
+          size ? `${selectedAvailable} available in size ${size}` : "Unavailable sizes are crossed out"}</Text>
       </View>
       <View style={styles.section}><Text style={styles.label}>Quantity</Text>
         <View style={styles.quantityRow}>
@@ -143,15 +145,15 @@ export default function Item() {
             <Ionicons name="remove" size={20} color={palette.text} /></Pressable>
           <Text style={styles.quantityText}>{quantity}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Increase quantity"
-            accessibilityState={{ disabled: soldOut || quantity >= maxQuantity }}
-            disabled={soldOut || quantity >= maxQuantity}
+            accessibilityState={{ disabled: !stock.tracked || soldOut || quantity >= maxQuantity }}
+            disabled={!stock.tracked || soldOut || quantity >= maxQuantity}
             onPress={() => setQuantity((current) => Math.min(99, maxQuantity, current + 1))}
-            style={[styles.quantityButton, (soldOut || quantity >= maxQuantity) && styles.quantityDisabled]}>
+            style={[styles.quantityButton, (!stock.tracked || soldOut || quantity >= maxQuantity) && styles.quantityDisabled]}>
             <Ionicons name="add" size={20} color={palette.text} /></Pressable>
         </View></View>
       {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
-      <View style={styles.actions}><ActionButton title="Add to bag" onPress={addToBag} loading={busy} disabled={soldOut} secondary style={styles.actionHalf} />
-        <ActionButton title="Buy now" onPress={buyNow} disabled={soldOut} style={styles.actionHalf} /></View>
+      <View style={styles.actions}><ActionButton title="Add to bag" onPress={addToBag} loading={busy} disabled={!stock.tracked || soldOut} secondary style={styles.actionHalf} />
+        <ActionButton title="Buy now" onPress={buyNow} disabled={!stock.tracked || soldOut} style={styles.actionHalf} /></View>
       <View style={styles.section}><Text style={styles.label}>Details</Text>
         <Text style={styles.meta}>{[product.color, product.material].filter(Boolean).join(" · ")}</Text>
         <Text numberOfLines={expanded ? undefined : 5} style={styles.description}>{product.description}</Text>
@@ -169,6 +171,8 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", paddingHorizontal: 22, paddingTop: 12 },
   titleCopy: { flex: 1 }, eyebrow: { color: palette.mint, fontFamily: fonts.semiBold, fontSize: 11, letterSpacing: 1.1 },
   title: { color: palette.text, fontFamily: fonts.bold, fontSize: 27, lineHeight: 31, marginTop: 6 },
+  soldOutLabel: { alignSelf: "flex-start", backgroundColor: palette.danger, borderRadius: 6, color: palette.text,
+    fontFamily: fonts.semiBold, fontSize: 11, marginTop: 10, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 5 },
   price: { color: palette.mint, fontFamily: fonts.semiBold, fontSize: 19, marginTop: 8 },
   favorite: { alignItems: "center", backgroundColor: palette.surface, borderRadius: 14, height: 48, justifyContent: "center", marginLeft: 12, width: 48 },
   gallery: { alignSelf: "center", backgroundColor: palette.surface, borderRadius: 20, marginTop: 19, overflow: "hidden" },
