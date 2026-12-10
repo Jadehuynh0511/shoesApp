@@ -1,5 +1,10 @@
--- ShoesApp schema and catalog seed for a fresh MySQL database.
--- Import with npm run db:setup; customer accounts and orders are created in the app.
+-- ShoesApp: merged schema and complete seed data from both source dumps.
+-- MySQL / MariaDB. Import into an empty database selected by DB_NAME in .env
+-- or select the target database (e.g. db_app) in phpMyAdmin before importing.
+-- Uses the newer schema; restores all legacy sample users, bills and cart rows.
+-- WARNING: legacy user passwords are MD5 hashes, not suitable for production.
+-- Legacy users are assigned the newer schema's defaults (customer, 1, 1).
+-- Product stock and archive remain empty, as in the newer source.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 SET time_zone = "+00:00";
@@ -32,6 +37,9 @@ CREATE TABLE `bill` (
 -- Dumping data for table `bill`
 --
 
+INSERT INTO `bill` (`id`, `id_customer`, `date_order`, `total`, `note`, `status`) VALUES
+(35, 7, '2023-12-23 07:14:16', 3100000, NULL, 0);
+
 -- --------------------------------------------------------
 
 --
@@ -50,6 +58,10 @@ CREATE TABLE `bill_detail` (
 --
 -- Dumping data for table `bill_detail`
 --
+
+INSERT INTO `bill_detail` (`id`, `id_bill`, `id_product`, `quantity`,  `size`,`price`) VALUES
+(1, 35, 2, 1,'36', 1800000),
+(2, 35, 3, 1,'38', 1300000);
 
 -- --------------------------------------------------------
 
@@ -193,6 +205,13 @@ CREATE TABLE `users` (
 -- Dumping data for table `users`
 --
 
+INSERT INTO `users` (`id`, `email`, `password`, `name`, `phone`, `address`) VALUES
+(1, 'huong@gmail.com', 'c4ca4238a0b923820dcc509a6f75849b', NULL, NULL, NULL),
+(2, '', 'd41d8cd98f00b204e9800998ecf8427e', '', NULL, NULL),
+(4, 'huonggg@gmail.com', 'c4ca4238a0b923820dcc509a6f75849b', 'huong', NULL, NULL),
+(6, 'huonggssssg@gmail.com', 'c4ca4238a0b923820dcc509a6f75849b', 'huong', NULL, NULL),
+(7, 'huossssggag@gmail.com', 'c4ca4238a0b923820dcc509a6f75849b', 'Hương siêu nhân', '234567890', '123343 lê thị riêng');
+
 --
 -- Indexes for dumped tables
 --
@@ -212,6 +231,9 @@ CREATE TABLE `cart` (
 --
 -- Dumping data for table `cart`
 --
+
+INSERT INTO `cart` (`id`,`user_id`, `product_id`, `quantity`, `size`, `checked`) VALUES
+(1,7,1,1,'36', 0);
 --
 -- create table favor
 --
@@ -290,7 +312,7 @@ ALTER TABLE `cart`
 -- AUTO_INCREMENT for table `bill`
 --
 ALTER TABLE `bill`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=36;
 --
 -- AUTO_INCREMENT for table `favor`
 --
@@ -300,7 +322,7 @@ ALTER TABLE `favor`
 -- AUTO_INCREMENT for table `bill_detail`
 --
 ALTER TABLE `bill_detail`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
 --
 -- AUTO_INCREMENT for table `images`
 --
@@ -315,22 +337,17 @@ ALTER TABLE `product`
 -- AUTO_INCREMENT for table `product_type`
 --
 ALTER TABLE `product_type`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 --
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 --
 -- AUTO_INCREMENT for table `cart`
 --
 ALTER TABLE `cart`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
---
--- AUTO_INCREMENT for table `favor`
---
-ALTER TABLE `favor`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=1;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 --
 
 
@@ -376,9 +393,6 @@ ALTER TABLE `cart`
   ADD CONSTRAINT `f8` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
   ADD CONSTRAINT `f9` FOREIGN KEY (`product_id`) REFERENCES `product` (`id`);
 
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
-/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 
 -- Admin product drafts and stock by size.
 -- Existing products remain visible; stock is untracked until an admin enters quantities.
@@ -399,3 +413,6 @@ CREATE TABLE IF NOT EXISTS product_stock (
     REFERENCES product (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
